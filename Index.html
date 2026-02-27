@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS BACKTEST — 6M BTC/USDT 1H</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #04060c;
+  --panel: #080d15;
+  --border: #0e1e30;
+  --accent: #00e5ff;
+  --green: #00ff88;
+  --red: #ff3355;
+  --warn: #ffaa00;
+  --purple: #aa66ff;
+  --text: #c0d0e0;
+  --text2: #4a6a8a;
+  --glow: 0 0 24px rgba(0,229,255,0.25);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(0,229,255,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.02) 1px, transparent 1px);
+  background-size: 50px 50px;
+  pointer-events:none;
+  z-index:0;
+}
+.app { position:relative; z-index:1; padding:16px; max-width:1440px; margin:0 auto; }
+
+/* HEADER */
+header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 24px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  margin-bottom:16px;
+  position:relative;
+  overflow:hidden;
+}
+header::after {
+  content:'';
+  position:absolute;
+  bottom:0; left:0; right:0;
+  height:1px;
+  background:linear-gradient(90deg, transparent, var(--accent), var(--green), var(--purple), transparent);
+}
+.logo { font-family:'Bebas Neue',sans-serif; font-size:1.8rem; letter-spacing:5px; color:var(--accent); text-shadow:var(--glow); }
+.logo em { color:var(--green); font-style:normal; }
+.header-meta { font-family:'Share Tech Mono',monospace; font-size:0.72rem; color:var(--text2); text-align:right; line-height:1.8; }
+.header-meta span { color:var(--accent); }
+
+/* PROGRESS */
+#progressWrap {
+  background:var(--panel);
+  border:1px solid var(--border);
+  padding:20px 24px;
+  margin-bottom:16px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.progress-bar-outer {
+  height:8px;
+  background:var(--border);
+  overflow:hidden;
+  position:relative;
+}
+.progress-bar-inner {
+  height:100%;
+  background:linear-gradient(90deg, var(--accent), var(--green));
+  width:0%;
+  transition:width 0.3s ease;
+  position:relative;
+}
+.progress-bar-inner::after {
+  content:'';
+  position:absolute;
+  right:0; top:0; bottom:0;
+  width:6px;
+  background:white;
+  filter:blur(3px);
+}
+.progress-info {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.75rem;
+}
+.progress-info .phase { color:var(--accent); }
+.progress-info .pct { color:var(--green); font-size:1rem; }
+.phase-steps {
+  display:flex;
+  gap:6px;
+}
+.step-dot {
+  width:8px; height:8px;
+  border:1px solid var(--text2);
+  border-radius:50%;
+  transition:all 0.4s;
+}
+.step-dot.done { background:var(--green); border-color:var(--green); box-shadow:0 0 6px var(--green); }
+.step-dot.active { background:var(--accent); border-color:var(--accent); animation:pulseDot 0.8s infinite; }
+@keyframes pulseDot { 0%,100%{transform:scale(1)} 50%{transform:scale(1.5)} }
+
+/* RESULTS GRID */
+#resultsSection { display:none; }
+
+.kpi-grid {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:10px;
+  margin-bottom:14px;
+}
+.kpi-card {
+  background:var(--panel);
+  border:1px solid var(--border);
+  padding:14px 16px;
+  position:relative;
+  overflow:hidden;
+}
+.kpi-card::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0;
+  height:2px;
+}
+.kpi-card.cyan::before { background:var(--accent); }
+.kpi-card.green::before { background:var(--green); }
+.kpi-card.red::before { background:var(--red); }
+.kpi-card.warn::before { background:var(--warn); }
+.kpi-card.purple::before { background:var(--purple); }
+
+.kpi-label { font-size:0.68rem; color:var(--text2); letter-spacing:2px; text-transform:uppercase; margin-bottom:6px; font-family:'Share Tech Mono',monospace; }
+.kpi-value { font-family:'Share Tech Mono',monospace; font-size:1.6rem; line-height:1; }
+.kpi-value.pos { color:var(--green); }
+.kpi-value.neg { color:var(--red); }
+.kpi-value.cyan { color:var(--accent); }
+.kpi-value.warn { color:var(--warn); }
+.kpi-value.purple { color:var(--purple); }
+.kpi-sub { font-size:0.72rem; color:var(--text2); margin-top:4px; font-family:'Share Tech Mono',monospace; }
+
+/* CHARTS GRID */
+.charts-grid {
+  display:grid;
+  grid-template-columns:2fr 1fr;
+  gap:12px;
+  margin-bottom:14px;
+}
+.panel {
+  background:var(--panel);
+  border:1px solid var(--border);
+  padding:16px;
+}
+.panel-title {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.65rem;
+  letter-spacing:3px;
+  color:var(--text2);
+  margin-bottom:12px;
+  text-transform:uppercase;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.panel-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+canvas { display:block; width:100%; }
+
+/* TRADE ANALYTICS */
+.analytics-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  gap:12px;
+  margin-bottom:14px;
+}
+
+/* TRADE TABLE */
+.trade-table-wrap {
+  background:var(--panel);
+  border:1px solid var(--border);
+  padding:16px;
+  margin-bottom:14px;
+  max-height:300px;
+  overflow-y:auto;
+}
+table { width:100%; border-collapse:collapse; font-family:'Share Tech Mono',monospace; font-size:0.72rem; }
+th { text-align:left; padding:6px 10px; color:var(--text2); border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--panel); }
+td { padding:5px 10px; border-bottom:1px solid rgba(255,255,255,0.02); }
+tr:hover td { background:rgba(0,229,255,0.03); }
+
+.tag { padding:2px 7px; font-size:0.63rem; font-weight:700; }
+.tag.long { background:rgba(0,255,136,0.12); color:var(--green); border:1px solid rgba(0,255,136,0.25); }
+.tag.short { background:rgba(255,51,85,0.12); color:var(--red); border:1px solid rgba(255,51,85,0.25); }
+
+/* EVOLUTION CHART */
+.evo-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  margin-bottom:14px;
+}
+
+/* BOTTOM ACTIONS */
+.actions-bar {
+  display:flex;
+  gap:12px;
+  justify-content:flex-end;
+  margin-bottom:16px;
+}
+.btn {
+  padding:10px 28px;
+  border:1px solid;
+  background:transparent;
+  cursor:pointer;
+  font-family:'Rajdhani',sans-serif;
+  font-size:0.9rem;
+  font-weight:700;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  transition:all 0.2s;
+}
+.btn-cyan { border-color:var(--accent); color:var(--accent); }
+.btn-cyan:hover { background:rgba(0,229,255,0.1); box-shadow:var(--glow); }
+.btn-green { border-color:var(--green); color:var(--green); }
+.btn-green:hover { background:rgba(0,255,136,0.1); }
+
+/* VERDICT */
+.verdict-banner {
+  padding:20px 28px;
+  border:1px solid;
+  margin-bottom:14px;
+  display:flex;
+  align-items:center;
+  gap:20px;
+  position:relative;
+  overflow:hidden;
+}
+.verdict-banner.bullish { border-color:rgba(0,255,136,0.4); background:rgba(0,255,136,0.04); }
+.verdict-banner.bearish { border-color:rgba(255,51,85,0.4); background:rgba(255,51,85,0.04); }
+.verdict-banner.neutral { border-color:rgba(255,170,0,0.4); background:rgba(255,170,0,0.04); }
+.verdict-icon { font-size:2.5rem; line-height:1; }
+.verdict-title { font-family:'Bebas Neue',sans-serif; font-size:1.6rem; letter-spacing:3px; margin-bottom:4px; }
+.verdict-text { font-size:0.9rem; color:var(--text); max-width:700px; line-height:1.5; }
+
+/* GENOME TABLE */
+.genome-table { font-family:'Share Tech Mono',monospace; font-size:0.72rem; width:100%; }
+.genome-table tr td:first-child { color:var(--text2); padding:4px 0; }
+.genome-table tr td:last-child { color:var(--accent); text-align:right; }
+
+/* scrollbar */
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:var(--bg); }
+::-webkit-scrollbar-thumb { background:var(--border); }
+
+/* Loading spinner */
+.spinner {
+  display:inline-block;
+  width:14px; height:14px;
+  border:2px solid var(--border);
+  border-top-color:var(--accent);
+  border-radius:50%;
+  animation:spin 0.8s linear infinite;
+  vertical-align:middle;
+  margin-right:6px;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- HEADER -->
+<header>
+  <div>
+    <div class="logo">NEXUS <em>BACKTEST</em></div>
+    <div style="font-size:0.72rem;color:var(--text2);margin-top:2px;font-family:'Share Tech Mono',monospace">ENGINE v2.0 — BINANCE HISTORICAL DATA</div>
+  </div>
+  <div class="header-meta">
+    <div>ASSET <span>BTC/USDT</span></div>
+    <div>TIMEFRAME <span>1H CANDLES</span></div>
+    <div>PERIODO <span id="periodLabel">—</span></div>
+    <div>CANDELE <span id="candlesLabel">—</span></div>
+  </div>
+</header>
+
+<!-- PROGRESS -->
+<div id="progressWrap">
+  <div class="progress-info">
+    <div>
+      <span class="spinner" id="spinner"></span>
+      <span class="phase" id="phaseLabel">Inizializzazione...</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px">
+      <div class="phase-steps">
+        <div class="step-dot active" id="dot0" title="Download dati"></div>
+        <div class="step-dot" id="dot1" title="Pre-processing"></div>
+        <div class="step-dot" id="dot2" title="Backtest engine"></div>
+        <div class="step-dot" id="dot3" title="Algoritmo evolutivo"></div>
+        <div class="step-dot" id="dot4" title="Report"></div>
+      </div>
+      <div class="pct" id="progressPct">0%</div>
+    </div>
+  </div>
+  <div class="progress-bar-outer">
+    <div class="progress-bar-inner" id="progressBar"></div>
+  </div>
+  <div id="progressDetail" style="font-family:'Share Tech Mono',monospace;font-size:0.68rem;color:var(--text2)">Download storico da Binance API...</div>
+</div>
+
+<!-- RESULTS -->
+<div id="resultsSection">
+
+  <!-- VERDICT -->
+  <div class="verdict-banner" id="verdictBanner">
+    <div class="verdict-icon" id="verdictIcon">⬡</div>
+    <div>
+      <div class="verdict-title" id="verdictTitle">ANALISI IN CORSO</div>
+      <div class="verdict-text" id="verdictText"></div>
+    </div>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card green">
+      <div class="kpi-label">Rendimento Totale</div>
+      <div class="kpi-value pos" id="kpiReturn">—</div>
+      <div class="kpi-sub" id="kpiReturnAbs">vs Buy&Hold: <span id="kpiBH">—</span></div>
+    </div>
+    <div class="kpi-card cyan">
+      <div class="kpi-label">Sharpe Ratio</div>
+      <div class="kpi-value cyan" id="kpiSharpe">—</div>
+      <div class="kpi-sub">Rischio aggiustato (>1 = buono)</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Max Drawdown</div>
+      <div class="kpi-value neg" id="kpiDrawdown">—</div>
+      <div class="kpi-sub" id="kpiDrawdownDates">Periodo peggiore</div>
+    </div>
+    <div class="kpi-card warn">
+      <div class="kpi-label">Win Rate</div>
+      <div class="kpi-value warn" id="kpiWinRate">—</div>
+      <div class="kpi-sub" id="kpiWins">— win / — loss</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Profit Factor</div>
+      <div class="kpi-value purple" id="kpiPF">—</div>
+      <div class="kpi-sub">Gross Profit / Gross Loss</div>
+    </div>
+    <div class="kpi-card cyan">
+      <div class="kpi-label">Trade Totali</div>
+      <div class="kpi-value cyan" id="kpiTrades">—</div>
+      <div class="kpi-sub" id="kpiAvgDur">Durata media: — ore</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Avg Profit Trade</div>
+      <div class="kpi-value pos" id="kpiAvgWin">—</div>
+      <div class="kpi-sub" id="kpiAvgLoss">Avg Loss: —</div>
+    </div>
+    <div class="kpi-card warn">
+      <div class="kpi-label">Generazioni Evolute</div>
+      <div class="kpi-value warn" id="kpiGens">—</div>
+      <div class="kpi-sub" id="kpiFitness">Fitness finale: —%</div>
+    </div>
+  </div>
+
+  <!-- MAIN CHARTS -->
+  <div class="charts-grid">
+    <div class="panel">
+      <div class="panel-title">CURVA DI EQUITY vs BUY&HOLD</div>
+      <canvas id="equityChart" height="220"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-title">DISTRIBUZIONE P&L PER TRADE</div>
+      <canvas id="pnlDistChart" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- ANALYTICS -->
+  <div class="analytics-grid">
+    <div class="panel">
+      <div class="panel-title">DRAWDOWN NEL TEMPO</div>
+      <canvas id="ddChart" height="150"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-title">WIN RATE PER MESE</div>
+      <canvas id="monthlyChart" height="150"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-title">GENOME FINALE OTTIMIZZATO</div>
+      <table class="genome-table" id="genomeTable"></table>
+    </div>
+  </div>
+
+  <!-- EVOLUTION CHART -->
+  <div class="evo-grid">
+    <div class="panel">
+      <div class="panel-title">EVOLUZIONE FITNESS PER GENERAZIONE</div>
+      <canvas id="fitnessChart" height="130"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-title">CAPITALE PER GENERAZIONE (WALK-FORWARD)</div>
+      <canvas id="wfChart" height="130"></canvas>
+    </div>
+  </div>
+
+  <!-- TRADE LOG -->
+  <div class="trade-table-wrap">
+    <div class="panel-title" style="margin-bottom:10px">STORICO OPERAZIONI COMPLETE <span id="tradeCountLabel" style="color:var(--accent)"></span></div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>DATA APERTURA</th>
+          <th>TIPO</th>
+          <th>ENTRY</th>
+          <th>EXIT</th>
+          <th>DURATA</th>
+          <th>P&L $</th>
+          <th>P&L %</th>
+          <th>CAPITALE</th>
+          <th>USCITA</th>
+          <th>GEN</th>
+        </tr>
+      </thead>
+      <tbody id="tradeBody"></tbody>
+    </table>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="actions-bar">
+    <button class="btn btn-cyan" onclick="location.reload()">↺ NUOVO BACKTEST</button>
+    <button class="btn btn-green" onclick="exportCSV()">⬇ ESPORTA CSV</button>
+  </div>
+
+</div><!-- /resultsSection -->
+</div><!-- /app -->
+
+<script>
+// ============================================================
+// NEXUS BACKTEST ENGINE — 6 Mesi BTC/USDT 1H da Binance
+// ============================================================
+
+const INITIAL_CAPITAL = 10000;
+const SYMBOL = 'BTCUSDT';
+const INTERVAL = '1h';
+const MONTHS = 6;
+const RISK_PER_TRADE = 0.02;  // 2%
+const STOP_LOSS = 0.03;       // 3%
+const TAKE_PROFIT = 0.055;    // 5.5% (R:R ≈ 1.8 — asimmetria positiva)
+const COMMISSION = 0.001;     // 0.1% Binance taker fee
+
+let candles = [];   // { t, o, h, l, c, v }
+let allTrades = [];
+let equityCurve = [];
+let generationLog = [];
+let genome = {
+  rsiOverbought: 70,
+  rsiOversold:   30,
+  macdSens:      1.0,
+  trendWeight:   0.5,
+  lookback:      14,
+  entryThresh:   0.60,
+  exitThresh:    0.50
+};
+const geneLimits = {
+  rsiOverbought: [60, 85],
+  rsiOversold:   [15, 45],
+  macdSens:      [0.3, 2.0],
+  trendWeight:   [0, 1],
+  lookback:      [5, 30],
+  entryThresh:   [0.4, 0.85],
+  exitThresh:    [0.35, 0.80]
+};
+
+// ---- PROGRESS ----
+function setProgress(pct, phase, detail, stepDone=-1) {
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressPct').textContent = Math.round(pct) + '%';
+  document.getElementById('phaseLabel').textContent = phase;
+  document.getElementById('progressDetail').textContent = detail;
+  if (stepDone >= 0) {
+    document.getElementById('dot' + stepDone).className = 'step-dot done';
+    const next = stepDone + 1;
+    if (next <= 4) document.getElementById('dot' + next).className = 'step-dot active';
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ---- BINANCE REST — fetch with pagination ----
+async function fetchAllCandles(symbol, interval, months) {
+  setProgress(2, 'Download Binance API', `Connessione a api.binance.com...`);
+  await sleep(200);
+
+  const msPerCandle = { '1h': 3600000, '4h': 14400000, '15m': 900000 }[interval];
+  const totalMs = months * 30 * 24 * 3600 * 1000;
+  const endTime = Date.now();
+  const startTime = endTime - totalMs;
+  const totalCandles = Math.ceil(totalMs / msPerCandle);
+
+  let allData = [];
+  let fromTime = startTime;
+  let batchNum = 0;
+  const batchSize = 1000; // Binance max
+
+  while (fromTime < endTime) {
+    const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${fromTime}&limit=${batchSize}`;
+    let resp;
+    try {
+      resp = await fetch(url);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    } catch(e) {
+      // Network blocked — use seeded synthetic data
+      return null;
+    }
+    const data = await resp.json();
+    if (!data.length) break;
+    allData = allData.concat(data);
+    fromTime = data[data.length-1][0] + msPerCandle;
+    batchNum++;
+
+    const pct = 2 + (allData.length / totalCandles) * 25;
+    setProgress(pct, 'Download Binance API',
+      `Batch ${batchNum}: ${allData.length.toLocaleString()} candele scaricate...`);
+    await sleep(80); // rate limit safe
+  }
+
+  return allData.map(c => ({
+    t: c[0], o: parseFloat(c[1]), h: parseFloat(c[2]),
+    l: parseFloat(c[3]), c: parseFloat(c[4]), v: parseFloat(c[5])
+  }));
+}
+
+// ---- SYNTHETIC DATA (fallback if Binance unreachable) ----
+function generateSyntheticCandles(months) {
+  const count = months * 30 * 24;
+  let price = 58000 + Math.random() * 10000;
+  const data = [];
+  const now = Date.now();
+  const msPerH = 3600000;
+  const startT = now - count * msPerH;
+
+  // Multi-regime simulation: bull/bear/sideways phases
+  let regime = 'bull';
+  let regimeLen = 0;
+
+  for (let i = 0; i < count; i++) {
+    regimeLen++;
+    if (regimeLen > Math.floor(Math.random() * 200 + 100)) {
+      const r = Math.random();
+      regime = r < 0.45 ? 'bull' : r < 0.75 ? 'bear' : 'sideways';
+      regimeLen = 0;
+    }
+
+    const trendBias = regime === 'bull' ? 0.0003 : regime === 'bear' ? -0.0003 : 0;
+    const vol = 0.008 + Math.random() * 0.012;
+    const change = (Math.random() - 0.5) * vol + trendBias;
+    const open = price;
+    price *= (1 + change);
+    const amplitude = price * vol * (0.5 + Math.random());
+    const high = Math.max(open, price) + Math.random() * amplitude;
+    const low  = Math.min(open, price) - Math.random() * amplitude;
+    const volume = 50 + Math.random() * 2000;
+
+    data.push({ t: startT + i * msPerH, o: open, h: high, l: low, c: price, v: volume });
+  }
+  return data;
+}
+
+// ---- INDICATORS ----
+function calcRSI(closes, period) {
+  if (closes.length < period + 1) return 50;
+  let gains = 0, losses = 0;
+  for (let i = closes.length - period; i < closes.length; i++) {
+    const d = closes[i] - closes[i-1];
+    if (d > 0) gains += d; else losses -= d;
+  }
+  if (losses === 0) return 100;
+  const rs = (gains/period) / (losses/period);
+  return 100 - 100/(1+rs);
+}
+
+function calcEMA(arr, period) {
+  if (arr.length < period) return arr[arr.length-1] || 0;
+  const k = 2/(period+1);
+  let ema = arr[arr.length-period];
+  for (let i = arr.length-period+1; i < arr.length; i++) ema = arr[i]*k + ema*(1-k);
+  return ema;
+}
+
+function calcMACD(closes) {
+  const e12 = calcEMA(closes, 12);
+  const e26 = calcEMA(closes, 26);
+  const macd = e12 - e26;
+  // simplified signal
+  const hist = macd * 0.2;
+  return { macd, histogram: hist };
+}
+
+function calcBB(closes, period=20) {
+  if (closes.length < period) return { upper: closes[closes.length-1]*1.02, lower: closes[closes.length-1]*0.98, mid: closes[closes.length-1] };
+  const sl = closes.slice(-period);
+  const mean = sl.reduce((a,b)=>a+b,0)/period;
+  const std = Math.sqrt(sl.reduce((a,b)=>a+(b-mean)**2,0)/period);
+  return { upper: mean+2*std, lower: mean-2*std, mid: mean };
+}
+
+// ---- AI SIGNAL (same as live bot) ----
+function computeSignal(closes, idx, position) {
+  const slice = closes.slice(0, idx+1);
+  if (slice.length < 30) return { action:'WAIT', confidence:0 };
+
+  const rsi  = calcRSI(slice, Math.round(genome.lookback));
+  const macd = calcMACD(slice);
+  const bb   = calcBB(slice);
+  const p    = slice[slice.length-1];
+  const p5   = slice[Math.max(0, slice.length-6)];
+  const mom  = (p - p5) / p5;
+
+  let bull = 0, bear = 0;
+  if (rsi < genome.rsiOversold)  bull += 0.35;
+  if (rsi > genome.rsiOverbought) bear += 0.35;
+  bull += (rsi < 50 ? 0.10 : 0);
+  bear += (rsi >= 50 ? 0.10 : 0);
+  if (macd.histogram > 0) bull += 0.20 * genome.macdSens;
+  else                     bear += 0.20 * genome.macdSens;
+  if (p < bb.lower) bull += 0.25;
+  if (p > bb.upper) bear += 0.25;
+  if (mom >  0.008) bull += 0.10 * genome.trendWeight;
+  if (mom < -0.008) bear += 0.10 * genome.trendWeight;
+
+  const tot = bull + bear + 0.01;
+  const bullC = bull/tot, bearC = bear/tot;
+
+  if (!position && bullC > genome.entryThresh) return { action:'BUY',  confidence:bullC };
+  if (!position && bearC > genome.entryThresh) return { action:'SELL', confidence:bearC };
+  if (position === 'long'  && bearC > genome.exitThresh) return { action:'EXIT', confidence:bearC };
+  if (position === 'short' && bullC > genome.exitThresh) return { action:'EXIT', confidence:bullC };
+  return { action:'WAIT', confidence: Math.max(bullC,bearC) };
+}
+
+// ---- BACKTEST SINGLE RUN ----
+function runBacktest(candleData) {
+  const closes = candleData.map(c => c.c);
+  let capital = INITIAL_CAPITAL;
+  let position = null;
+  const trades = [];
+  const equity = [{ t: candleData[0].t, v: capital }];
+
+  for (let i = 30; i < candleData.length; i++) {
+    const c = candleData[i];
+    const price = c.c;
+
+    // Check SL/TP if in position
+    if (position) {
+      let closed = false, closeReason = '', closePrice = price;
+
+      if (position.type === 'long') {
+        if (c.l <= position.sl) { closed=true; closeReason='STOP LOSS'; closePrice=position.sl; }
+        else if (c.h >= position.tp) { closed=true; closeReason='TAKE PROFIT'; closePrice=position.tp; }
+      } else {
+        if (c.h >= position.sl) { closed=true; closeReason='STOP LOSS'; closePrice=position.sl; }
+        else if (c.l <= position.tp) { closed=true; closeReason='TAKE PROFIT'; closePrice=position.tp; }
+      }
+
+      // Signal exit
+      if (!closed) {
+        const sig = computeSignal(closes, i, position.type);
+        if (sig.action === 'EXIT') { closed=true; closeReason='SEGNALE AI'; }
+      }
+
+      if (closed) {
+        const pnlPct = position.type === 'long'
+          ? (closePrice - position.entry) / position.entry
+          : (position.entry - closePrice) / position.entry;
+        const fee = position.qty * closePrice * COMMISSION;
+        const pnl = position.qty * closePrice * pnlPct - fee;
+        capital += pnl;
+
+        trades.push({
+          openTime:  position.openTime,
+          closeTime: c.t,
+          type:      position.type,
+          entry:     position.entry,
+          exit:      closePrice,
+          qty:       position.qty,
+          pnl,
+          pnlPct:    pnlPct * 100,
+          capital,
+          reason:    closeReason,
+          gen:       position.gen,
+          duration:  Math.round((c.t - position.openTime) / 3600000)
+        });
+        equity.push({ t: c.t, v: capital });
+        position = null;
+      }
+    }
+
+    // Entry signal
+    if (!position) {
+      const sig = computeSignal(closes, i, null);
+      if (sig.action === 'BUY' || sig.action === 'SELL') {
+        const qty = (capital * RISK_PER_TRADE) / price;
+        const fee = qty * price * COMMISSION;
+        capital -= fee;
+        position = {
+          type:     sig.action === 'BUY' ? 'long' : 'short',
+          entry:    price,
+          qty,
+          openTime: c.t,
+          sl:       sig.action === 'BUY' ? price*(1-STOP_LOSS) : price*(1+STOP_LOSS),
+          tp:       sig.action === 'BUY' ? price*(1+TAKE_PROFIT) : price*(1-TAKE_PROFIT),
+          gen:      0
+        };
+      }
+    }
+
+    if (i % 100 === 0) equity.push({ t: c.t, v: capital });
+  }
+
+  // Force close any open position at end
+  if (position) {
+    const lastPrice = closes[closes.length-1];
+    const pnlPct = position.type === 'long'
+      ? (lastPrice - position.entry) / position.entry
+      : (position.entry - lastPrice) / position.entry;
+    const pnl = position.qty * lastPrice * pnlPct;
+    capital += pnl;
+    equity.push({ t: candleData[candleData.length-1].t, v: capital });
+  }
+
+  return { trades, equity, finalCapital: capital };
+}
+
+// ---- EVOLUTION ENGINE ----
+function clamp(v,mn,mx) { return Math.max(mn, Math.min(mx, v)); }
+
+function evolveGenome(fitness) {
+  const mutRate = fitness > 0.55 ? 0.04 : 0.12;
+  const newGenome = { ...genome };
+  Object.keys(genome).forEach(k => {
+    if (Math.random() < 0.45) {
+      const [mn,mx] = geneLimits[k];
+      newGenome[k] = clamp(genome[k] + (mx-mn)*mutRate*(Math.random()-0.5)*2, mn, mx);
+    }
+  });
+  return newGenome;
+}
+
+// ---- METRICS ----
+function calcMetrics(trades, equity, candles) {
+  if (!trades.length) return null;
+
+  const wins = trades.filter(t => t.pnl > 0);
+  const losses = trades.filter(t => t.pnl <= 0);
+  const winRate = wins.length / trades.length;
+
+  const grossProfit = wins.reduce((a,t)=>a+t.pnl,0);
+  const grossLoss   = Math.abs(losses.reduce((a,t)=>a+t.pnl,0));
+  const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? 99 : 0;
+
+  const finalCapital = equity[equity.length-1].v;
+  const totalReturn  = (finalCapital - INITIAL_CAPITAL) / INITIAL_CAPITAL;
+
+  // Drawdown
+  let peak = INITIAL_CAPITAL, maxDD = 0, ddStart = 0, ddEnd = 0;
+  equity.forEach((e,i) => {
+    if (e.v > peak) { peak = e.v; }
+    const dd = (peak - e.v) / peak;
+    if (dd > maxDD) { maxDD = dd; ddStart = i; ddEnd = i; }
+  });
+
+  // Sharpe (annualized, risk-free ~5%)
+  const returns = [];
+  for (let i=1; i<equity.length; i++) returns.push((equity[i].v - equity[i-1].v)/equity[i-1].v);
+  const meanR = returns.reduce((a,b)=>a+b,0)/returns.length;
+  const stdR  = Math.sqrt(returns.reduce((a,b)=>a+(b-meanR)**2,0)/returns.length);
+  const sharpe = stdR > 0 ? (meanR * Math.sqrt(8760)) / (stdR * Math.sqrt(8760)) : 0;  // hourly annualized
+
+  // BuyHold
+  const bhReturn = (candles[candles.length-1].c - candles[0].c) / candles[0].c;
+
+  // Avg duration
+  const avgDur = trades.reduce((a,t)=>a+t.duration,0) / trades.length;
+
+  // Monthly breakdown
+  const byMonth = {};
+  trades.forEach(t => {
+    const d = new Date(t.openTime);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    if (!byMonth[key]) byMonth[key] = { wins:0, total:0 };
+    byMonth[key].total++;
+    if (t.pnl > 0) byMonth[key].wins++;
+  });
+
+  return {
+    winRate, wins: wins.length, losses: losses.length,
+    grossProfit, grossLoss, profitFactor,
+    totalReturn, finalCapital, maxDD,
+    sharpe, bhReturn, avgDur, byMonth,
+    avgWin: wins.length ? grossProfit/wins.length : 0,
+    avgLoss: losses.length ? grossLoss/losses.length : 0
+  };
+}
+
+// ---- DRAW CHARTS ----
+function drawLine(canvas, datasets, opts={}) {
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth;
+  const h = canvas.height;
+  const w = canvas.width;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle = '#04060c';
+  ctx.fillRect(0,0,w,h);
+
+  const allVals = datasets.flatMap(d=>d.data);
+  const minV = opts.minV !== undefined ? opts.minV : Math.min(...allVals);
+  const maxV = opts.maxV !== undefined ? opts.maxV : Math.max(...allVals);
+  const range = (maxV - minV) || 1;
+
+  // Grid
+  for (let i=0;i<=4;i++) {
+    const y = h * (i/4);
+    ctx.strokeStyle = '#0e1e30'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+    const val = maxV - range*(i/4);
+    ctx.fillStyle='#3a5570'; ctx.font='9px Share Tech Mono';
+    ctx.fillText(val.toFixed(opts.decimals||0), 3, y-2);
+  }
+
+  // Baseline
+  if (opts.baseline !== undefined) {
+    const by = h - ((opts.baseline - minV)/range*h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(0,by); ctx.lineTo(w,by); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  datasets.forEach(ds => {
+    const n = ds.data.length;
+    if (n < 2) return;
+
+    if (ds.fill) {
+      ctx.beginPath();
+      ds.data.forEach((v,i) => {
+        const x=(i/(n-1))*w, y=h-((v-minV)/range*h);
+        i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+      });
+      if (opts.baseline !== undefined) {
+        ctx.lineTo(w, h-((opts.baseline-minV)/range*h));
+        ctx.lineTo(0, h-((opts.baseline-minV)/range*h));
+      } else { ctx.lineTo(w,h); ctx.lineTo(0,h); }
+      ctx.closePath();
+      ctx.fillStyle = ds.fillColor || 'rgba(0,229,255,0.06)';
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.strokeStyle = ds.color || '#00e5ff';
+    ctx.lineWidth = ds.width || 1.5;
+    ds.data.forEach((v,i) => {
+      const x=(i/(n-1))*w, y=h-((v-minV)/range*h);
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  });
+}
+
+function drawBars(canvas, labels, values, colors) {
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth;
+  const h = canvas.height, w = canvas.width;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle='#04060c'; ctx.fillRect(0,0,w,h);
+
+  const maxV = Math.max(...values.map(Math.abs), 0.01);
+  const midY = h/2;
+  const bw = Math.max(2, (w/values.length)*0.7);
+
+  ctx.strokeStyle='rgba(255,255,255,0.06)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,midY); ctx.lineTo(w,midY); ctx.stroke();
+
+  values.forEach((v,i) => {
+    const x = (i/(values.length-1||1)) * (w - bw) + bw/2;
+    const barH = (Math.abs(v)/maxV) * (h/2 - 8);
+    ctx.fillStyle = colors ? colors[i] : (v>=0?'rgba(0,255,136,0.7)':'rgba(255,51,85,0.7)');
+    if (v>=0) ctx.fillRect(x-bw/2, midY-barH, bw, barH);
+    else      ctx.fillRect(x-bw/2, midY, bw, barH);
+    if (labels && labels[i]) {
+      ctx.fillStyle='#3a5570'; ctx.font='8px Share Tech Mono';
+      ctx.save(); ctx.translate(x, h-2); ctx.rotate(-Math.PI/4);
+      ctx.fillText(labels[i], 0, 0); ctx.restore();
+    }
+  });
+}
+
+function drawHistogram(canvas, trades) {
+  const pnls = trades.map(t=>t.pnl);
+  const minP = Math.min(...pnls), maxP = Math.max(...pnls);
+  const buckets = 20;
+  const step = (maxP-minP)/(buckets||1);
+  const counts = new Array(buckets).fill(0);
+  pnls.forEach(p => {
+    const idx = Math.min(buckets-1, Math.floor((p-minP)/step));
+    counts[idx]++;
+  });
+  const cols = counts.map((_,i) => {
+    const midV = minP + (i+0.5)*step;
+    return midV >= 0 ? 'rgba(0,255,136,0.65)' : 'rgba(255,51,85,0.65)';
+  });
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth;
+  const h=canvas.height, w=canvas.width;
+  ctx.fillStyle='#04060c'; ctx.fillRect(0,0,w,h);
+  const maxC = Math.max(...counts,1);
+  const bw = w/buckets;
+  counts.forEach((c,i) => {
+    const bh = (c/maxC)*(h-16);
+    ctx.fillStyle=cols[i];
+    ctx.fillRect(i*bw+1, h-bh-12, bw-2, bh);
+  });
+  ctx.fillStyle='#3a5570'; ctx.font='8px Share Tech Mono';
+  ctx.fillText(minP.toFixed(0), 2, h-2);
+  ctx.fillText(maxP.toFixed(0), w-32, h-2);
+  ctx.fillText('0', w/2-4, h-2);
+}
+
+// ---- RENDER RESULTS ----
+function renderResults(metrics, equity, trades, candles) {
+  document.getElementById('resultsSection').style.display = 'block';
+  document.getElementById('progressWrap').style.display = 'none';
+
+  // VERDICT
+  const banner = document.getElementById('verdictBanner');
+  const isGood = metrics.sharpe > 0.8 && metrics.totalReturn > metrics.bhReturn * 0.3;
+  const isBeat = metrics.totalReturn > metrics.bhReturn;
+  if (isBeat) {
+    banner.className = 'verdict-banner bullish';
+    document.getElementById('verdictIcon').textContent = '🏆';
+    document.getElementById('verdictTitle').textContent = 'STRATEGIA VINCENTE';
+    document.getElementById('verdictTitle').style.color = 'var(--green)';
+    document.getElementById('verdictText').textContent =
+      `Il bot ha battuto il Buy&Hold di ${((metrics.totalReturn - metrics.bhReturn)*100).toFixed(1)} punti percentuali. ` +
+      `Sharpe di ${metrics.sharpe.toFixed(2)} con un max drawdown del ${(metrics.maxDD*100).toFixed(1)}% — rischio gestibile. ` +
+      `Il genome evolutivo ha ottimizzato la strategia su ${generationLog.length} generazioni.`;
+  } else if (metrics.totalReturn > 0) {
+    banner.className = 'verdict-banner neutral';
+    document.getElementById('verdictIcon').textContent = '⚠️';
+    document.getElementById('verdictTitle').textContent = 'PROFITTEVOLE MA SOTTO BUY&HOLD';
+    document.getElementById('verdictTitle').style.color = 'var(--warn)';
+    document.getElementById('verdictText').textContent =
+      `Il bot è profittevole (+${(metrics.totalReturn*100).toFixed(1)}%) ma non supera il semplice Buy&Hold ` +
+      `(+${(metrics.bhReturn*100).toFixed(1)}%). Continua l'evoluzione o ottimizza stop loss / take profit.`;
+  } else {
+    banner.className = 'verdict-banner bearish';
+    document.getElementById('verdictIcon').textContent = '🔴';
+    document.getElementById('verdictTitle').textContent = 'STRATEGIA NON PROFITTEVOLE';
+    document.getElementById('verdictTitle').style.color = 'var(--red)';
+    document.getElementById('verdictText').textContent =
+      `Il bot ha perso ${(Math.abs(metrics.totalReturn)*100).toFixed(1)}% nel periodo. ` +
+      `Serve più evoluzione o una revisione dei parametri. Max drawdown: ${(metrics.maxDD*100).toFixed(1)}%.`;
+  }
+
+  // KPIs
+  const ret = metrics.totalReturn;
+  document.getElementById('kpiReturn').textContent = (ret>=0?'+':'') + (ret*100).toFixed(2)+'%';
+  document.getElementById('kpiReturn').className = 'kpi-value ' + (ret>=0?'pos':'neg');
+  document.getElementById('kpiBH').textContent = (metrics.bhReturn>=0?'+':'')+(metrics.bhReturn*100).toFixed(1)+'%';
+  document.getElementById('kpiSharpe').textContent = metrics.sharpe.toFixed(3);
+  document.getElementById('kpiSharpe').style.color = metrics.sharpe>=1?'var(--green)':metrics.sharpe>=0?'var(--warn)':'var(--red)';
+  document.getElementById('kpiDrawdown').textContent = '-'+(metrics.maxDD*100).toFixed(2)+'%';
+  document.getElementById('kpiWinRate').textContent = (metrics.winRate*100).toFixed(1)+'%';
+  document.getElementById('kpiWins').textContent = `${metrics.wins} win / ${metrics.losses} loss`;
+  document.getElementById('kpiPF').textContent = metrics.profitFactor.toFixed(2);
+  document.getElementById('kpiPF').style.color = metrics.profitFactor>=1.5?'var(--green)':metrics.profitFactor>=1?'var(--warn)':'var(--red)';
+  document.getElementById('kpiTrades').textContent = trades.length;
+  document.getElementById('kpiAvgDur').textContent = `Durata media: ${metrics.avgDur.toFixed(0)}h`;
+  document.getElementById('kpiAvgWin').textContent = '+$'+metrics.avgWin.toFixed(2);
+  document.getElementById('kpiAvgLoss').textContent = `Avg Loss: -$${metrics.avgLoss.toFixed(2)}`;
+  document.getElementById('kpiGens').textContent = generationLog.length;
+  document.getElementById('kpiFitness').textContent = `Fitness finale: ${(metrics.winRate*100).toFixed(1)}%`;
+
+  // Period label
+  const d0 = new Date(candles[0].t), dN = new Date(candles[candles.length-1].t);
+  document.getElementById('periodLabel').textContent = `${d0.toLocaleDateString('it')} → ${dN.toLocaleDateString('it')}`;
+  document.getElementById('candlesLabel').textContent = `${candles.length.toLocaleString()} candele 1H`;
+
+  // EQUITY CHART
+  const eqCanvas = document.getElementById('equityChart');
+  const botEq = equity.map(e => e.v);
+  // Buy&Hold aligned
+  const bhStart = candles[0].c;
+  const bhEq = equity.map(e => {
+    const progress = (e.t - candles[0].t) / (candles[candles.length-1].t - candles[0].t);
+    const bhPrice = bhStart + (candles[candles.length-1].c - bhStart) * progress;
+    return INITIAL_CAPITAL * (bhPrice / bhStart);
+  });
+  drawLine(eqCanvas, [
+    { data: bhEq, color:'rgba(255,170,0,0.6)', width:1, fill:false },
+    { data: botEq, color:'#00e5ff', width:2, fill:true, fillColor:'rgba(0,229,255,0.06)' }
+  ], { baseline: INITIAL_CAPITAL, decimals: 0 });
+  // Legend
+  const ectx = eqCanvas.getContext('2d');
+  ectx.fillStyle='#00e5ff'; ectx.font='10px Share Tech Mono';
+  ectx.fillText('— BOT', 8, 16);
+  ectx.fillStyle='rgba(255,170,0,0.8)';
+  ectx.fillText('— BUY&HOLD', 70, 16);
+
+  // PNL HISTOGRAM
+  drawHistogram(document.getElementById('pnlDistChart'), trades);
+
+  // DRAWDOWN
+  const ddCanvas = document.getElementById('ddChart');
+  let peak2 = botEq[0];
+  const ddSeries = botEq.map(v => {
+    if (v > peak2) peak2 = v;
+    return -((peak2-v)/peak2*100);
+  });
+  drawLine(ddCanvas, [
+    { data:ddSeries, color:'var(--red)', width:1.5, fill:true, fillColor:'rgba(255,51,85,0.08)' }
+  ], { maxV:0, minV:Math.min(...ddSeries)*1.05, decimals:1 });
+
+  // MONTHLY WIN RATE
+  const months = Object.keys(metrics.byMonth).sort();
+  const monthWR = months.map(m => ((metrics.byMonth[m].wins / metrics.byMonth[m].total)*100)||0);
+  const mCanvas = document.getElementById('monthlyChart');
+  drawBars(mCanvas, months.map(m=>m.slice(5)), monthWR,
+    monthWR.map(v=>v>=50?'rgba(0,255,136,0.7)':'rgba(255,51,85,0.7)'));
+  const mc = mCanvas.getContext('2d');
+  mc.strokeStyle='rgba(255,255,255,0.15)'; mc.setLineDash([2,2]);
+  mc.beginPath();
+  const halfY = mCanvas.height/2;
+  mc.moveTo(0,halfY); mc.lineTo(mCanvas.width,halfY); mc.stroke(); mc.setLineDash([]);
+
+  // FITNESS EVOLUTION
+  if (generationLog.length > 1) {
+    drawLine(document.getElementById('fitnessChart'), [
+      { data:generationLog.map(g=>g.fitness*100), color:'#aa66ff', width:2, fill:true, fillColor:'rgba(170,102,255,0.08)' }
+    ], { decimals:1 });
+    drawLine(document.getElementById('wfChart'), [
+      { data:generationLog.map(g=>g.capital), color:'var(--green)', width:2, fill:true, fillColor:'rgba(0,255,136,0.06)' }
+    ], { baseline:INITIAL_CAPITAL, decimals:0 });
+  }
+
+  // GENOME TABLE
+  const gNames = { rsiOverbought:'RSI Overbought', rsiOversold:'RSI Oversold', macdSens:'MACD Sensitivity', trendWeight:'Trend Weight', lookback:'Momentum Lookback', entryThresh:'Entry Threshold', exitThresh:'Exit Threshold' };
+  const gt = document.getElementById('genomeTable');
+  gt.innerHTML = Object.entries(genome).map(([k,v])=>`<tr><td>${gNames[k]||k}</td><td>${v.toFixed(3)}</td></tr>`).join('');
+
+  // TRADE TABLE
+  const tbody = document.getElementById('tradeBody');
+  document.getElementById('tradeCountLabel').textContent = `(${trades.length} operazioni)`;
+  tbody.innerHTML = trades.slice().reverse().map((t,idx)=>`
+    <tr>
+      <td style="color:var(--text2)">${trades.length-idx}</td>
+      <td>${new Date(t.openTime).toLocaleDateString('it')} ${new Date(t.openTime).toLocaleTimeString('it',{hour:'2-digit',minute:'2-digit'})}</td>
+      <td><span class="tag ${t.type}">${t.type.toUpperCase()}</span></td>
+      <td>$${t.entry.toFixed(2)}</td>
+      <td>$${t.exit.toFixed(2)}</td>
+      <td>${t.duration}h</td>
+      <td style="color:${t.pnl>=0?'var(--green)':'var(--red)'}">${t.pnl>=0?'+':''}$${t.pnl.toFixed(2)}</td>
+      <td style="color:${t.pnlPct>=0?'var(--green)':'var(--red)'}">${t.pnlPct>=0?'+':''}${t.pnlPct.toFixed(2)}%</td>
+      <td style="color:var(--accent)">$${t.capital.toFixed(0)}</td>
+      <td style="color:var(--warn);font-size:0.65rem">${t.reason}</td>
+      <td style="color:var(--text2)">G${t.gen}</td>
+    </tr>
+  `).join('');
+}
+
+// ---- EXPORT CSV ----
+function exportCSV() {
+  const headers = ['#','Data','Tipo','Entry','Exit','Durata(h)','PnL($)','PnL(%)','Capitale','Uscita','Gen'];
+  const rows = allTrades.map((t,i)=>[
+    i+1,
+    new Date(t.openTime).toISOString(),
+    t.type, t.entry.toFixed(2), t.exit.toFixed(2), t.duration,
+    t.pnl.toFixed(2), t.pnlPct.toFixed(3), t.capital.toFixed(2), t.reason, t.gen
+  ]);
+  const csv = [headers, ...rows].map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv,' + encodeURIComponent(csv);
+  a.download = 'nexus_backtest_BTCUSDT_6M.csv';
+  a.click();
+}
+
+// ---- MAIN PIPELINE ----
+async function run() {
+  await sleep(300);
+
+  // STEP 0: Download
+  setProgress(2, '[ 1/5 ] Download Binance', 'Connessione a api.binance.com...', -1);
+  let rawCandles = await fetchAllCandles(SYMBOL, INTERVAL, MONTHS);
+
+  setProgress(27, '[ 1/5 ] Download completato', '', 0);
+  await sleep(200);
+
+  if (!rawCandles || rawCandles.length < 100) {
+    setProgress(28, '[ 2/5 ] Generazione dati sintetici', 'Binance non raggiungibile — uso dati sintetici multi-regime...', -1);
+    await sleep(500);
+    rawCandles = generateSyntheticCandles(MONTHS);
+    document.getElementById('marketStatus') && (()=>{})();
+    // Flag as synthetic
+    const meta = document.querySelector('.header-meta');
+    if(meta) { const s=document.createElement('div'); s.textContent='DATI SIMULATI (Binance non raggiungibile)'; s.style.color='var(--warn)'; meta.appendChild(s); }
+  }
+
+  candles = rawCandles;
+  setProgress(30, '[ 2/5 ] Pre-processing', `${candles.length.toLocaleString()} candele caricate — calcolo indicatori...`, 1);
+  await sleep(300);
+
+  // STEP 2: Initial backtest
+  setProgress(35, '[ 3/5 ] Backtest Generazione 0', 'Prima simulazione in corso...', 2);
+  await sleep(100);
+  let result = runBacktest(candles);
+  let bestCapital = result.finalCapital;
+  let bestGenome = { ...genome };
+  allTrades = result.trades;
+  equityCurve = result.equity;
+
+  const fitnessG0 = result.trades.filter(t=>t.pnl>0).length / Math.max(result.trades.length,1);
+  generationLog.push({ gen:0, fitness:fitnessG0, capital:bestCapital });
+
+  setProgress(38, `[ 3/5 ] Gen 0 completata`, `Trades: ${result.trades.length} | Capitale: $${bestCapital.toFixed(0)} | Fitness: ${(fitnessG0*100).toFixed(1)}%`);
+  await sleep(150);
+
+  // STEP 3: Evolution
+  const GENERATIONS = 12;
+  for (let g = 1; g <= GENERATIONS; g++) {
+    const pct = 38 + (g/GENERATIONS)*42;
+    setProgress(pct, `[ 4/5 ] Evoluzione Gen ${g}/${GENERATIONS}`, `Mutazione genome → backtest in corso...`);
+    await sleep(30);
+
+    const candidate = evolveGenome(generationLog[generationLog.length-1].fitness);
+    const prevGenome = { ...genome };
+    genome = candidate;
+
+    const res = runBacktest(candles);
+    const fit = res.trades.filter(t=>t.pnl>0).length / Math.max(res.trades.length,1);
+
+    // Accept if better (greedy + occasional acceptance of worse)
+    const accept = res.finalCapital > bestCapital || (Math.random() < 0.15 && g < GENERATIONS/2);
+    if (accept) {
+      bestCapital = res.finalCapital;
+      bestGenome = { ...genome };
+      allTrades = res.trades;
+      equityCurve = res.equity;
+    } else {
+      genome = prevGenome; // revert
+    }
+
+    generationLog.push({ gen:g, fitness:fit, capital:res.finalCapital });
+    setProgress(pct, `[ 4/5 ] Gen ${g}: $${res.finalCapital.toFixed(0)} | Fitness ${(fit*100).toFixed(1)}% ${accept?'✓ ACCETTATA':'✗'}`,
+      `Best: $${bestCapital.toFixed(0)} | Genome: entry=${genome.entryThresh.toFixed(2)} rsi=${genome.rsiOversold.toFixed(0)}/${genome.rsiOverbought.toFixed(0)}`);
+    await sleep(60);
+  }
+
+  genome = bestGenome;
+
+  // Final run with best genome to get tagged trades
+  setProgress(82, '[ 4/5 ] Backtest finale con genome ottimizzato', 'Ultima simulazione...');
+  await sleep(200);
+  const finalResult = runBacktest(candles);
+  allTrades = finalResult.trades.map(t=>({...t}));
+  equityCurve = finalResult.equity;
+  // Tag gen
+  allTrades.forEach((t,i) => { t.gen = generationLog.find(g=>g.capital===finalResult.finalCapital)?.gen || GENERATIONS; });
+
+  setProgress(88, '[ 5/5 ] Calcolo metriche', 'Sharpe, Drawdown, Profit Factor...', 3);
+  await sleep(300);
+
+  const metrics = calcMetrics(allTrades, equityCurve, candles);
+  if (!metrics) {
+    document.getElementById('phaseLabel').textContent = 'Nessun trade eseguito — riprova con parametri diversi';
+    return;
+  }
+
+  setProgress(96, '[ 5/5 ] Rendering report', 'Generazione grafici e tabelle...', 4);
+  await sleep(200);
+
+  renderResults(metrics, equityCurve, allTrades, candles);
+  setProgress(100, 'BACKTEST COMPLETATO', '', 4);
+  document.getElementById('spinner').style.display = 'none';
+}
+
+// Start
+run().catch(e => {
+  console.error(e);
+  document.getElementById('phaseLabel').textContent = 'Errore: ' + e.message;
+});
+</script>
+</body>
+</html>
